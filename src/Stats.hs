@@ -1,54 +1,51 @@
 -- | Stats.hs
 -- Funções puras sobre as estatísticas individuais dos jogadores.
--- Na Fase 1 usa-se apenas recursão explícita e pattern matching.
+-- Fase 2: as funções recursivas da Fase 1 foram reescritas com funções de
+-- ordem superior, map, filter, folds e composição.
 module Stats where
 
+import Data.List (find)
 import Model
 
 -- | Junta numa só lista os registos de estatísticas de todos os jogos.
 todasStats :: [Jogo] -> [StatsPartida]
-todasStats []     = []
-todasStats (j:js) = jgStats j ++ todasStats js
+todasStats = concatMap jgStats
 
--- | Total de golos de um jogador numa lista de registos.
+-- | Só os registos de um jogador (pelo id).
+registosDe :: Int -> [StatsPartida] -> [StatsPartida]
+registosDe i = filter ((== i) . spJogador)
+
+-- | Soma de um campo (golos, assistências, minutos, ...) de um jogador.
+-- Recebe o próprio campo como argumento (função de ordem superior):
+-- filtra os registos do jogador, extrai o campo com 'map' e soma.
+somaCampo :: (StatsPartida -> Int) -> Int -> [StatsPartida] -> Int
+somaCampo campo i = sum . map campo . registosDe i
+
+-- | Total de golos de um jogador.
 totalGolos :: Int -> [StatsPartida] -> Int
-totalGolos _ [] = 0
-totalGolos i (s:ss)
-  | spJogador s == i = spGolos s + totalGolos i ss
-  | otherwise        = totalGolos i ss
+totalGolos = somaCampo spGolos
 
 -- | Total de assistências de um jogador.
 totalAssist :: Int -> [StatsPartida] -> Int
-totalAssist _ [] = 0
-totalAssist i (s:ss)
-  | spJogador s == i = spAssist s + totalAssist i ss
-  | otherwise        = totalAssist i ss
+totalAssist = somaCampo spAssist
 
 -- | Total de minutos jogados por um jogador.
 totalMinutos :: Int -> [StatsPartida] -> Int
-totalMinutos _ [] = 0
-totalMinutos i (s:ss)
-  | spJogador s == i = spMinutos s + totalMinutos i ss
-  | otherwise        = totalMinutos i ss
+totalMinutos = somaCampo spMinutos
 
 -- | Número de jogos em que o jogador tem registo.
 contarJogos :: Int -> [StatsPartida] -> Int
-contarJogos _ [] = 0
-contarJogos i (s:ss)
-  | spJogador s == i = 1 + contarJogos i ss
-  | otherwise        = contarJogos i ss
+contarJogos i = length . registosDe i
 
--- | Passes (tentados, completos) de um jogador somados em todos os registos.
+-- | Passes (tentados, completos) de um jogador, num único 'foldr'
+-- que acumula os dois totais ao mesmo tempo.
 totalPasses :: Int -> [StatsPartida] -> (Int, Int)
-totalPasses _ [] = (0, 0)
-totalPasses i (s:ss)
-  | spJogador s == i = (spPassesTent s + t, spPassesComp s + c)
-  | otherwise        = (t, c)
-  where (t, c) = totalPasses i ss
+totalPasses i = foldr acumula (0, 0) . registosDe i
+  where acumula s (t, c) = (spPassesTent s + t, spPassesComp s + c)
 
 -- | Percentagem a partir de (parte, total). Devolve 0 se o total for 0.
 percentagem :: Int -> Int -> Double
-percentagem _ 0     = 0
+percentagem _ 0         = 0
 percentagem parte total = 100 * fromIntegral parte / fromIntegral total
 
 -- | Percentagem de passes completos num registo.
@@ -66,39 +63,30 @@ percentagemPasseTotal i ss = percentagem comp tent
 
 -- | Procura um jogador pelo id.
 procurarJogador :: Int -> [Jogador] -> Maybe Jogador
-procurarJogador _ [] = Nothing
-procurarJogador i (j:js)
-  | jId j == i = Just j
-  | otherwise  = procurarJogador i js
+procurarJogador i = find ((== i) . jId)
 
 -- | Verifica se um jogador (pelo id) pertence a uma lista de jogadores.
 pertence :: Int -> [Jogador] -> Bool
-pertence _ []     = False
-pertence i (j:js) = jId j == i || pertence i js
+pertence i = any ((== i) . jId)
 
--- | Melhor marcador: jogador com mais golos (em empate fica o primeiro).
+-- | Jogador com o valor mais alto de uma medida (golos, assistências, ...).
+-- Em caso de empate fica o primeiro da lista. Nothing se a lista for vazia.
+melhorPor :: (Int -> [StatsPartida] -> Int) -> [StatsPartida] -> [Jogador]
+          -> Maybe (Jogador, Int)
+melhorPor _ _ [] = Nothing
+melhorPor medida ss js = Just (foldr1 melhor candidatos)
+  where
+    candidatos = map (\j -> (j, medida (jId j) ss)) js
+    melhor a b = if snd a >= snd b then a else b
+
+-- | Melhor marcador.
 melhorMarcador :: [StatsPartida] -> [Jogador] -> Maybe (Jogador, Int)
-melhorMarcador _ [] = Nothing
-melhorMarcador ss (j:js) =
-  case melhorMarcador ss js of
-    Nothing -> Just (j, g)
-    Just (j', g')
-      | g >= g'   -> Just (j, g)
-      | otherwise -> Just (j', g')
-  where g = totalGolos (jId j) ss
+melhorMarcador = melhorPor totalGolos
 
--- | Melhor assistente: jogador com mais assistências.
+-- | Melhor assistente.
 melhorAssistente :: [StatsPartida] -> [Jogador] -> Maybe (Jogador, Int)
-melhorAssistente _ [] = Nothing
-melhorAssistente ss (j:js) =
-  case melhorAssistente ss js of
-    Nothing -> Just (j, a)
-    Just (j', a')
-      | a >= a'   -> Just (j, a)
-      | otherwise -> Just (j', a')
-  where a = totalAssist (jId j) ss
+melhorAssistente = melhorPor totalAssist
 
 -- | Todos os jogadores de uma lista de equipas.
 todosJogadores :: [Equipa] -> [Jogador]
-todosJogadores []     = []
-todosJogadores (e:es) = eJogadores e ++ todosJogadores es
+todosJogadores = concatMap eJogadores

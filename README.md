@@ -1,9 +1,9 @@
 # Torneio de 8 Equipas: Estatísticas Individuais de Jogadores
 
 Projeto semestral de **Programação Funcional** em Haskell.
-**Fase atual: Fase 1 (modelação e núcleo funcional).**
+**Fase atual: Fase 2 (lógica funcional e transformação de dados).**
 
-Grupo: _[preencher]_ · Elementos: _[nomes e números]_
+Grupo: PLO3GR02 · Elementos: André Machado Al2025168037, Tomás Monteiro Al2025156384, Guilherme Silva Al2025156920
 
 ## Descrição
 
@@ -84,22 +84,29 @@ Decisões principais:
 - `Fase` e `Posicao` são **tipos algébricos**, o que impede valores inválidos.
 - `StatsPartida` referencia o jogador pelo **id**.
 
-## Funções da Fase 1
+## Funções (Fase 2)
 
-Todas são funções puras, escritas com **recursão explícita** e
-**pattern matching**:
+Todas são funções puras. Na Fase 2, as funções recursivas da Fase 1 foram
+reescritas com **funções de ordem superior**, `map`, `filter`, folds e
+composição. A versão recursiva original está no histórico do Git.
 
-- `Stats`: `todasStats`, `totalGolos`, `totalAssist`, `totalMinutos`,
-  `contarJogos`, `totalPasses`, `percentagemPasse`, `percentagemEnquadrados`,
-  `percentagemPasseTotal`, `procurarJogador`, `pertence`, `melhorMarcador`,
-  `melhorAssistente`, `todosJogadores`
-- `Torneio`: `golosEquipa`, `golosCasa`, `golosFora`, `vencedor`, `emparelhar`,
-  `jogosDaFase`, `vencedoresDe`, `faseSeguinte`, `campeao`, `cantosEquipa`,
-  `forasDeJogoEquipa`, `jogosDisputados`, `totalCantos`
+- `Stats`: `somaCampo` (soma qualquer campo de um jogador; recebe o campo
+  como argumento), `totalGolos`, `totalAssist`, `totalMinutos`, `contarJogos`,
+  `totalPasses` (um `foldr` que acumula tentados e completos),
+  `percentagemPasse`, `percentagemEnquadrados`, `percentagemPasseTotal`,
+  `procurarJogador`, `pertence`, `melhorPor`, `melhorMarcador`,
+  `melhorAssistente`, `todasStats`, `todosJogadores`
+- `Torneio`: `golosEquipa`, `golosCasa`, `golosFora`, `vencedor`, `jogosDaFase`
+  (`filter`), `vencedoresDe` (`mapMaybe`), `somaStatsEquipa` (genérica; recebe
+  o campo), `cantosEquipa`, `forasDeJogoEquipa`, `jogosDisputados`,
+  `totalCantos`, `faseSeguinte`, `campeao`
+- `emparelhar` continua recursiva, porque a recursão sobre pares é a forma
+  mais natural de a escrever.
 
 ## Próximas fases
 
-- **Fase 2:** reescrever as funções repetitivas com `map`, `filter`, folds e
-  composição; rankings; validação dos dados com `Maybe`/`Either`; testes.
+- **Fase 2 (em curso):** já feito: reescrita com `map`, `filter`, folds e
+  composição. Por fazer: rankings, validação dos dados com `Maybe`/`Either`
+  e testes.
 - **Fase 3:** leitura dos dados de ficheiros CSV, menu no terminal, relatório
   final gravado em ficheiro.

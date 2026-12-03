@@ -1,18 +1,18 @@
 -- | Torneio.hs
 -- Lógica do torneio: resultados, vencedores, fases e estatísticas de equipa
 -- (cantos e foras de jogo).
+-- Fase 2: funções reescritas com HOF, map, filter, folds e composição.
+-- 'emparelhar' mantém-se recursiva (recursão natural sobre pares).
 module Torneio where
 
+import Data.Maybe (mapMaybe)
 import Model
 import Stats (pertence)
 
 -- | Golos marcados por uma equipa num jogo, somando os golos dos seus
 -- jogadores nos registos do jogo.
 golosEquipa :: Equipa -> [StatsPartida] -> Int
-golosEquipa _ [] = 0
-golosEquipa e (s:ss)
-  | pertence (spJogador s) (eJogadores e) = spGolos s + golosEquipa e ss
-  | otherwise                             = golosEquipa e ss
+golosEquipa e = sum . map spGolos . filter (\s -> pertence (spJogador s) (eJogadores e))
 
 -- | Golos da equipa da casa.
 golosCasa :: Jogo -> Int
@@ -36,18 +36,11 @@ emparelhar _           = []
 
 -- | Jogos de uma determinada fase.
 jogosDaFase :: Fase -> [Jogo] -> [Jogo]
-jogosDaFase _ [] = []
-jogosDaFase f (j:js)
-  | jgFase j == f = j : jogosDaFase f js
-  | otherwise     = jogosDaFase f js
+jogosDaFase f = filter ((== f) . jgFase)
 
 -- | Vencedores de uma lista de jogos (os empates são ignorados).
 vencedoresDe :: [Jogo] -> [Equipa]
-vencedoresDe [] = []
-vencedoresDe (j:js) =
-  case vencedor j of
-    Just e  -> e : vencedoresDe js
-    Nothing -> vencedoresDe js
+vencedoresDe = mapMaybe vencedor
 
 -- | Fase seguinte, se existir.
 faseSeguinte :: Fase -> Maybe Fase
@@ -62,30 +55,30 @@ campeao t =
     [final] -> vencedor final
     _       -> Nothing
 
+-- | Estatísticas de equipa de uma equipa (pelo nome) num jogo, se ela jogou.
+statsDe :: String -> Jogo -> Maybe StatsEquipa
+statsDe n j
+  | eNome (jgCasa j) == n = Just (jgStatsCasa j)
+  | eNome (jgFora j) == n = Just (jgStatsFora j)
+  | otherwise             = Nothing
+
+-- | Soma de um campo das estatísticas de equipa (cantos, foras de jogo, ...)
+-- de uma equipa em todos os jogos. Recebe o campo como argumento (HOF).
+somaStatsEquipa :: (StatsEquipa -> Int) -> String -> [Jogo] -> Int
+somaStatsEquipa campo n = sum . map campo . mapMaybe (statsDe n)
+
 -- | Total de cantos de uma equipa (pelo nome) em todos os jogos.
 cantosEquipa :: String -> [Jogo] -> Int
-cantosEquipa _ [] = 0
-cantosEquipa n (j:js)
-  | eNome (jgCasa j) == n = seCantos (jgStatsCasa j) + cantosEquipa n js
-  | eNome (jgFora j) == n = seCantos (jgStatsFora j) + cantosEquipa n js
-  | otherwise             = cantosEquipa n js
+cantosEquipa = somaStatsEquipa seCantos
 
 -- | Total de foras de jogo de uma equipa (pelo nome) em todos os jogos.
 forasDeJogoEquipa :: String -> [Jogo] -> Int
-forasDeJogoEquipa _ [] = 0
-forasDeJogoEquipa n (j:js)
-  | eNome (jgCasa j) == n = seForasDeJogo (jgStatsCasa j) + forasDeJogoEquipa n js
-  | eNome (jgFora j) == n = seForasDeJogo (jgStatsFora j) + forasDeJogoEquipa n js
-  | otherwise             = forasDeJogoEquipa n js
+forasDeJogoEquipa = somaStatsEquipa seForasDeJogo
 
 -- | Número de jogos disputados por uma equipa.
 jogosDisputados :: String -> [Jogo] -> Int
-jogosDisputados _ [] = 0
-jogosDisputados n (j:js)
-  | eNome (jgCasa j) == n || eNome (jgFora j) == n = 1 + jogosDisputados n js
-  | otherwise                                      = jogosDisputados n js
+jogosDisputados n = length . mapMaybe (statsDe n)
 
 -- | Total de cantos no torneio (as duas equipas, todos os jogos).
 totalCantos :: [Jogo] -> Int
-totalCantos []     = 0
-totalCantos (j:js) = seCantos (jgStatsCasa j) + seCantos (jgStatsFora j) + totalCantos js
+totalCantos = sum . map (\j -> seCantos (jgStatsCasa j) + seCantos (jgStatsFora j))

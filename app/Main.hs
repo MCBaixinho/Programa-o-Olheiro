@@ -4,6 +4,7 @@
 module Main (main) where
 
 import Data.List (intercalate)
+import Data.Maybe (listToMaybe)
 import System.IO (hSetEncoding, stdout, utf8)
 
 import DadosTeste
@@ -39,8 +40,8 @@ main = do
   putStrLn (maybe "Sem campeão (final em falta ou empatada)" eNome (campeao torneio))
 
   seccao "Destaques individuais"
-  putStrLn ("Melhor marcador:   " ++ destaque (melhorMarcador stats jogadores) "golos")
-  putStrLn ("Melhor assistente: " ++ destaque (melhorAssistente stats jogadores) "assistências")
+  putStrLn ("Melhor marcador:   " ++ destaque (listToMaybe (rankingGolos stats jogadores)) "golos")
+  putStrLn ("Melhor assistente: " ++ destaque (listToMaybe (rankingAssistencias stats jogadores)) "assistências")
 
   seccao "Top 3 golos"
   mostraTop 3 show (rankingGolos stats jogadores)

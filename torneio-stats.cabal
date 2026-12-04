@@ -9,6 +9,7 @@ library
                     , Stats
                     , Torneio
                     , Ranking
+                    , Validacao
                     , DadosTeste
     hs-source-dirs:   src
     build-depends:    base >=4 && <5

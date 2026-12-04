@@ -5,7 +5,7 @@ module Ranking
   , rankingAssistencias
   , rankingRemates
   , rankingDesarmes
-  , percentagemPasseTotal
+  , precisaoPasse
   , rankingPrecisaoPasse
   , Pesos (..)
   , pesosPadrao
@@ -25,11 +25,11 @@ import Data.Ord    (comparing, Down (..))
 import Text.Printf (printf)
 
 import Model
+import Stats (somaCampo)
 
 -- Soma um campo das estatísticas para um jogador (o campo é passado como função)
 totalPor :: (StatsPartida -> Int) -> [StatsPartida] -> Jogador -> Int
-totalPor campo ss j =
-  sum . map campo . filter ((== jId j) . spJogador) $ ss
+totalPor campo ss j = somaCampo campo (jId j) ss
 
 -- Valor decrescente; em caso de empate, por nome (resultado sempre igual)
 ordemRanking :: Ord b => (Jogador, b) -> (Jogador, b) -> Ordering
@@ -52,8 +52,8 @@ rankingRemates      = rankingPor spRemates
 rankingDesarmes     = rankingPor spDesarmes
 
 -- Nothing se o jogador não tentou passes (evita dividir por zero)
-percentagemPasseTotal :: [StatsPartida] -> Jogador -> Maybe Double
-percentagemPasseTotal ss j
+precisaoPasse :: [StatsPartida] -> Jogador -> Maybe Double
+precisaoPasse ss j
   | tentados == 0 = Nothing
   | otherwise     = Just (100 * fromIntegral completos / fromIntegral tentados)
   where
@@ -69,7 +69,7 @@ rankingPrecisaoPasse minPasses ss =
     . mapMaybe comPrecisao
     . filter ((>= minPasses) . totalPor spPassesTent ss)
   where
-    comPrecisao j = fmap (\p -> (j, p)) (percentagemPasseTotal ss j)
+    comPrecisao j = fmap (\p -> (j, p)) (precisaoPasse ss j)
 
 -- Peso de cada ação no índice; valores negativos penalizam
 data Pesos = Pesos

@@ -30,6 +30,12 @@ cabal build
 cabal run
 ```
 
+Para correr os testes:
+
+```bash
+cabal test
+```
+
 Para experimentar funções no interpretador:
 
 ```bash
@@ -55,10 +61,13 @@ Just "Baião"
     │   ├── Model.hs        -- tipos de dados do domínio
     │   ├── Stats.hs        -- estatísticas individuais (totais, %, melhores)
     │   ├── Torneio.hs      -- resultados, vencedores, fases, cantos/foras de jogo
+    │   ├── Ranking.hs      -- rankings e índice de desempenho
+    │   ├── Validacao.hs    -- validação dos dados com Either
     │   └── DadosTeste.hs   -- 8 equipas e 7 jogos fictícios
     ├── app/
     │   └── Main.hs         -- demonstração no terminal
-    ├── test/               -- testes (Fase 2)
+    ├── test/
+    │   └── Spec.hs         -- testes (só com base)
     ├── data/               -- ficheiros CSV (Fase 3)
     └── docs/               -- relatório
 
@@ -103,10 +112,42 @@ composição. A versão recursiva original está no histórico do Git.
 - `emparelhar` continua recursiva, porque a recursão sobre pares é a forma
   mais natural de a escrever.
 
+- `Ranking`: `rankingPor` (genérico; recebe o campo), `rankingGolos`,
+  `rankingAssistencias`, `rankingRemates`, `rankingDesarmes`,
+  `precisaoPasse` (`Maybe`, evita dividir por zero), `rankingPrecisaoPasse`
+  (com mínimo de passes), `Pesos` e `indiceStats`/`indiceJogador`
+  (índice de desempenho com pesos configuráveis), `rankingDestaque`,
+  `rankingDestaquePorPosicao`, `jogadorDestaque`, `melhorDoJogo`,
+  `formatarRanking`. Os empates são desempatados pelo nome, por isso o
+  resultado é sempre o mesmo.
+- `Validacao`: `validarStats`, `validarJogo` e `validarTorneio` devolvem
+  `Either ErroValidacao a` com o primeiro erro encontrado: jogador
+  desconhecido, passes completos > tentados, enquadrados > remates, minutos
+  fora de 0 a 120, jogador repetido no mesmo jogo e **jogo empatado**.
+
+## Regra de desempate
+
+O torneio é eliminatório, por isso um jogo não pode acabar empatado.
+`vencedor` continua a devolver `Nothing` num empate (o núcleo não inventa um
+vencedor) e `validarJogo` rejeita esses jogos com `JogoEmpatado`. Assim, um
+jogo empatado nunca chega a ser aceite como dado válido.
+
+## Arquitetura: núcleo puro e IO
+
+Todo o cálculo está em módulos puros (`Stats`, `Torneio`, `Ranking`,
+`Validacao`). O `Main` só junta os resultados em texto e imprime. Os
+rankings devolvem listas e `formatarRanking` devolve `[String]`, por isso
+também se testam sem IO.
+
+## Testes
+
+`test/Spec.hs` tem 75 testes (`cabal test`) sobre os quatro módulos: casos
+normais, casos limite (listas vazias, ids inexistentes, 0 passes, 120 e 121
+minutos, empates) e casos de erro (cada `ErroValidacao`).
+
 ## Próximas fases
 
-- **Fase 2 (em curso):** já feito: reescrita com `map`, `filter`, folds e
-  composição. Por fazer: rankings, validação dos dados com `Maybe`/`Either`
-  e testes.
-- **Fase 3:** leitura dos dados de ficheiros CSV, menu no terminal, relatório
-  final gravado em ficheiro.
+- **Fase 2:** concluída: funções com `map`, `filter`, folds e composição;
+  rankings; validação com `Either`; testes.
+- **Fase 3:** leitura dos dados de ficheiros CSV (`Parsing.hs`), menu no
+  terminal, relatório final gravado em ficheiro.

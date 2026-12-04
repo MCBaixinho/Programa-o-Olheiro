@@ -10,6 +10,7 @@ module Validacao
 
 import Model
 import Stats (pertence)
+import Torneio (golosCasa, golosFora)
 
 -- | Erros possíveis; o Int é o id do jogador a que o erro diz respeito.
 data ErroValidacao
@@ -18,6 +19,7 @@ data ErroValidacao
   | PassesInvalidos Int      -- ^ passes completos > passes tentados
   | RematesInvalidos Int     -- ^ remates enquadrados > remates
   | MinutosInvalidos Int     -- ^ minutos fora do intervalo 0 a 120
+  | JogoEmpatado Int         -- ^ o Int é o id do jogo; num torneio eliminatório não há empates
   deriving (Show, Eq)
 
 -- | Valida o registo de um jogador num jogo. Recebe os jogadores que podem
@@ -41,14 +43,17 @@ primeiroRepetido (x:xs)
   | otherwise   = primeiroRepetido xs
 
 -- | Valida um jogo: todos os registos têm de ser válidos (para os jogadores
--- das duas equipas) e nenhum jogador pode ter dois registos.
+-- das duas equipas), nenhum jogador pode ter dois registos e o jogo não pode
+-- terminar empatado (o torneio é eliminatório).
 -- 'mapM' aplica 'validarStats' a cada registo e pára no primeiro 'Left'.
 validarJogo :: Jogo -> Either ErroValidacao Jogo
 validarJogo j = do
   _ <- mapM (validarStats jogadores) registos
   case primeiroRepetido (map spJogador registos) of
     Just i  -> Left (IdJogadorRepetido i)
-    Nothing -> Right j
+    Nothing
+      | golosCasa j == golosFora j -> Left (JogoEmpatado (jgId j))
+      | otherwise                  -> Right j
   where
     jogadores = eJogadores (jgCasa j) ++ eJogadores (jgFora j)
     registos  = jgStats j
